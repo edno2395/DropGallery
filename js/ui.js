@@ -238,22 +238,24 @@ window.AppUI = (() => {
     $("#filesTable").DataTable({
       data: rows,
       columns: [
-        { title:"Sel.", data:0, defaultContent:"", orderable:false, searchable:false, width:"42px" },
-        { title:"Nombre", data:1, defaultContent:"" },
-        { title:"Tipo", data:2, defaultContent:"" },
-        { title:"Modificado", data:3, defaultContent:"" },
-        { title:"Tamaño", data:4, defaultContent:"" },
-        { title:"Acciones", data:5, defaultContent:"", orderable:false, searchable:false }
+        { title:"Sel.", data:0, defaultContent:"", orderable:false, searchable:false, width:"48px" },
+        { title:"Nombre", data:1, defaultContent:"", width:"320px" },
+        { title:"Tipo", data:2, defaultContent:"", width:"110px" },
+        { title:"Modificado", data:3, defaultContent:"", width:"180px" },
+        { title:"Tamaño", data:4, defaultContent:"", width:"110px" },
+        { title:"Acciones", data:5, defaultContent:"", orderable:false, searchable:false, width:"180px" }
       ],
       paging:false,
       lengthChange:false,
       info:false,
       searching:true,
-      scrollY:"420px",
-      scrollX:true,
-      scrollCollapse:true,
+      // El scroll se controla en el contenedor CSS para evitar que DataTables
+      // clone la cabecera y calcule anchos distintos para encabezados y filas.
+      scrollY:false,
+      scrollX:false,
+      scrollCollapse:false,
       order:[],
-      autoWidth:false,
+      autoWidth:true,
       deferRender:true,
       drawCallback: function() { loadExplorerThumbnails(); syncSelection(window.__ednoSelectedMediaPaths || []); },
       language:{
