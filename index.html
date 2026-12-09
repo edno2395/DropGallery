@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Galeria Manager Edno - gestor de archivos e imágenes para Dropbox">
+  <title>Galeria Manager Edno</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="https://cdn.datatables.net/2.1.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+  <link href="css/styles.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
+</head>
+<body>
+  <div id="loginView" class="login-screen">
+    <div class="login-card">
+      <div class="brand-mark"><i class="bi bi-images"></i></div>
+      <div class="text-center">
+        <h1 class="h3 fw-bold mb-2">Galeria Manager <span class="brand-accent">Edno</span></h1>
+        <p class="text-secondary mb-4">Administra tus archivos e imágenes de Dropbox desde un solo lugar.</p>
+      </div>
+      <div class="login-preview mb-4">
+        <div class="preview-icon"><i class="bi bi-cloud-check"></i></div>
+        <div><div class="fw-semibold">Tu biblioteca, organizada</div><small class="text-secondary">Conexión directa y segura con Dropbox</small></div>
+      </div>
+      <button id="connectDropboxBtn" class="btn btn-primary btn-lg w-100">
+        <i class="bi bi-dropbox me-2"></i>Conectar con Dropbox
+      </button>
+      <div id="loginError" class="alert alert-danger mt-3 d-none" role="alert"></div>
+      <p class="small text-secondary text-center mt-4 mb-0">Autenticación OAuth 2.0 con PKCE · No compartas tus tokens.</p>
+    </div>
+    <div class="login-footer">Galeria Manager Edno · Fase 1</div>
+  </div>
+
+  <div id="appView" class="app-shell d-none">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark brand-mark-sm"><i class="bi bi-images"></i></div>
+        <div><div class="fw-bold">Galeria Manager</div><small>EDNO</small></div>
+        <button id="closeSidebarBtn" class="btn btn-sm btn-link d-lg-none ms-auto"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="sidebar-label">MENÚ PRINCIPAL</div>
+      <nav class="nav flex-column app-nav">
+        <a href="#" class="nav-link active" data-section="dashboard"><i class="bi bi-grid-1x2"></i>Dashboard</a>
+        <a href="#" class="nav-link" data-section="explorer"><i class="bi bi-folder2-open"></i>Explorador</a>
+        <a href="#" class="nav-link" data-section="images"><i class="bi bi-collection-play"></i>Multimedia</a>
+      </nav>
+      <div class="sidebar-label mt-4">PREFERENCIAS</div>
+      <nav class="nav flex-column app-nav">
+        <a href="#" class="nav-link" data-section="settings"><i class="bi bi-gear"></i>Configuración</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="storage-mini">
+          <div class="d-flex justify-content-between small mb-2"><span>Dropbox</span><i class="bi bi-cloud-check"></i></div>
+          <div class="small text-secondary">Almacenamiento utilizado</div>
+          <div class="d-flex justify-content-between align-items-center gap-2 mt-2">
+            <strong id="storageUsedText" class="small">Consultando...</strong>
+            <small id="storagePercentText" class="text-secondary">—</small>
+          </div>
+          <div class="progress mt-2" role="progressbar" aria-label="Almacenamiento Dropbox" aria-valuemin="0" aria-valuemax="100">
+            <div id="storageProgressBar" class="progress-bar" style="width:0%"></div>
+          </div>
+          <small id="storageAllocatedText" class="text-secondary d-block mt-2">Calculando capacidad...</small>
+        </div>
+        <button id="logoutBtn" class="btn btn-outline-secondary w-100 mt-3"><i class="bi bi-box-arrow-left me-2"></i>Cerrar sesión</button>
+      </div>
+    </aside>
+
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+    <main class="main-content">
+      <header class="topbar">
+        <div class="d-flex align-items-center gap-3">
+          <button id="openSidebarBtn" class="btn btn-icon d-lg-none" aria-label="Abrir menú"><i class="bi bi-list"></i></button>
+          <div><div class="fw-semibold" id="topbarTitle">Dashboard</div><small class="text-secondary">Tu espacio de archivos</small></div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <button id="themeToggleBtn" class="btn btn-icon" title="Cambiar tema" aria-label="Cambiar tema"><i class="bi bi-moon-stars"></i></button>
+          <div class="user-chip">
+            <div class="avatar" id="userAvatar">E</div>
+            <div class="d-none d-sm-block"><div class="small fw-semibold" id="userName">Cuenta Dropbox</div><small class="text-secondary" id="userEmail">Conectando...</small></div>
+          </div>
+        </div>
+      </header>
+
+      <div class="content-wrap">
+        <section id="section-dashboard" class="app-section">
+          <div class="welcome-row mb-4">
+            <div><span class="eyebrow">CENTRO DE CONTROL</span><h1 class="page-title">¡Bienvenido a tu galería!</h1><p class="text-secondary mb-0">Administra y consulta tu contenido almacenado en Dropbox.</p></div>
+            <button id="refreshDashboardBtn" class="btn btn-outline-primary"><i class="bi bi-arrow-clockwise me-2"></i>Actualizar</button>
+          </div>
+          <div class="row g-3 mb-4 dashboard-stats-row">
+            <div class="col-12 col-md-4"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-folder2"></i></div><div><div class="stat-label">Carpetas en esta ubicación</div><div class="stat-value" id="folderCount">—</div></div></div></div>
+            <div class="col-12 col-md-4"><div class="stat-card"><div class="stat-icon blue"><i class="bi bi-file-earmark"></i></div><div><div class="stat-label">Archivos en esta ubicación</div><div class="stat-value" id="fileCount">—</div></div></div></div>
+            <div class="col-12 col-md-4"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-cloud-check"></i></div><div><div class="stat-label">Estado de Dropbox</div><div class="stat-value stat-connected">Conectado</div></div></div></div>
+          </div>
+          <div class="row g-3 dashboard-panels-row">
+            <div class="col-12 col-xl-8 dashboard-panel-column">
+              <div class="panel-card h-100">
+                <div class="panel-heading"><div><h2 class="h5 mb-1">Contenido de Dropbox</h2><p class="text-secondary small mb-0">Elementos de la carpeta principal</p></div><button class="btn btn-sm btn-light" id="dashboardExploreBtn">Ver explorador <i class="bi bi-arrow-right ms-1"></i></button></div>
+                <div id="recentContent" class="recent-list"><div class="empty-state"><i class="bi bi-cloud-arrow-down"></i><p>Cargando contenido de Dropbox...</p></div></div>
+              </div>
+            </div>
+            <div class="col-12 col-xl-4 dashboard-panel-column">
+              <div class="panel-card h-100">
+                <div class="panel-heading"><div><h2 class="h5 mb-1">Accesos rápidos</h2><p class="text-secondary small mb-0">Navega por tu biblioteca</p></div></div>
+                <div class="quick-actions">
+                  <button class="quick-action" data-go="explorer"><span class="quick-icon purple"><i class="bi bi-folder2-open"></i></span><span><b>Explorador</b><small>Ver carpetas y archivos</small></span><i class="bi bi-chevron-right ms-auto"></i></button>
+                  <button class="quick-action" data-go="images"><span class="quick-icon blue"><i class="bi bi-collection-play"></i></span><span><b>Multimedia</b><small>Ver fotografías y videos</small></span><i class="bi bi-chevron-right ms-auto"></i></button>
+                  <button class="quick-action" data-go="settings"><span class="quick-icon green"><i class="bi bi-sliders"></i></span><span><b>Configuración</b><small>Preferencias de la aplicación</small></span><i class="bi bi-chevron-right ms-auto"></i></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="section-explorer" class="app-section d-none">
+          <div class="welcome-row mb-4"><div><span class="eyebrow">ARCHIVOS Y CARPETAS</span><h1 class="page-title">Explorador</h1><p class="text-secondary mb-0">Crea, organiza, mueve y elimina carpetas de tu Dropbox.</p></div><div class="d-flex gap-2 flex-wrap"><button id="createFolderBtn" class="btn btn-primary"><i class="bi bi-folder-plus me-2"></i>Nueva carpeta</button><button id="refreshExplorerBtn" class="btn btn-outline-primary"><i class="bi bi-arrow-clockwise me-2"></i>Actualizar</button></div></div>
+          <div class="panel-card">
+            <div class="breadcrumb-row explorer-toolbar"><div id="folderBreadcrumb" class="d-flex align-items-center flex-wrap gap-2"><button class="btn btn-sm btn-light breadcrumb-home" data-path=""><i class="bi bi-house-door me-1"></i>Dropbox</button></div><span class="ms-auto small text-secondary" id="explorerSummary">Cargando...</span></div>
+            <div id="folderLoading" class="small text-secondary mb-2 d-none"><span class="spinner-border spinner-border-sm me-2"></span>Cargando carpeta...</div>
+            <div id="explorerBulkToolbar" class="explorer-bulk-toolbar mb-3">
+              <div class="d-flex align-items-center flex-wrap gap-2">
+                <span class="small fw-semibold me-1"><i class="bi bi-check2-square me-1"></i><span id="explorerSelectedCount">0</span> seleccionados</span>
+                <button id="explorerCopySelectedBtn" class="btn btn-sm btn-outline-primary" disabled><i class="bi bi-copy me-1"></i>Copiar</button>
+                <button id="explorerMoveSelectedBtn" class="btn btn-sm btn-outline-primary" disabled><i class="bi bi-folder-symlink me-1"></i>Mover</button>
+                <button id="explorerDeleteSelectedBtn" class="btn btn-sm btn-outline-danger" disabled><i class="bi bi-trash3 me-1"></i>Eliminar</button>
+              </div>
+              <label class="small text-secondary d-flex align-items-center gap-2"><input id="explorerSelectAllFiles" class="form-check-input mt-0" type="checkbox">Seleccionar archivos visibles</label>
+            </div>
+            <div class="table-responsive explorer-table-scroll">
+              <table id="filesTable" class="table align-middle w-100">
+                <thead><tr><th class="text-center">Sel.</th><th>Nombre</th><th>Tipo</th><th>Modificado</th><th>Tamaño</th><th class="text-end">Acciones</th></tr></thead>
+                <tbody id="filesTableBody"></tbody>
+              </table>
+            </div>
+            <div id="explorerEmpty" class="empty-state d-none"><i class="bi bi-folder2-open"></i><p>No se encontraron elementos en esta ubicación.</p></div>
+          </div>
+        </section>
+
+        <section id="section-images" class="app-section d-none">
+          <div class="welcome-row mb-4"><div><span class="eyebrow">BIBLIOTECA MULTIMEDIA</span><h1 class="page-title">Multimedia</h1><p class="text-secondary mb-0">Tus fotografías y videos de Dropbox, incluidas las subcarpetas.</p></div><div class="d-flex align-items-center gap-3 flex-wrap"><span id="mediaCount" class="small text-secondary">Buscando archivos...</span><button id="refreshImagesBtn" class="btn btn-outline-primary"><i class="bi bi-arrow-clockwise me-2"></i>Actualizar</button></div></div>
+          <ul class="nav nav-pills media-tabs mb-3" id="mediaTabs" role="tablist">
+            <li class="nav-item" role="presentation"><button class="nav-link active" type="button" data-media-tab="images"><i class="bi bi-images me-2"></i>Fotografías <span id="imagesCount" class="badge text-bg-light ms-1">0</span></button></li>
+            <li class="nav-item" role="presentation"><button class="nav-link" type="button" data-media-tab="videos"><i class="bi bi-film me-2"></i>Videos <span id="videosCount" class="badge text-bg-light ms-1">0</span></button></li>
+          </ul>
+          <div id="mediaAdvancedToolbar" class="media-advanced-toolbar mb-3">
+            <div class="media-search-wrap">
+              <i class="bi bi-search"></i>
+              <input id="mediaSearchInput" type="search" class="form-control" placeholder="Buscar por nombre o carpeta..." autocomplete="off" aria-label="Buscar multimedia">
+              <button id="clearMediaSearchBtn" class="btn btn-sm btn-link" type="button" title="Limpiar búsqueda"><i class="bi bi-x-circle"></i></button>
+            </div>
+            <div class="media-toolbar-controls">
+              <select id="mediaSortSelect" class="form-select form-select-sm" aria-label="Ordenar multimedia">
+                <option value="recent">Más recientes</option>
+                <option value="oldest">Más antiguos</option>
+                <option value="name-asc">Nombre A–Z</option>
+                <option value="name-desc">Nombre Z–A</option>
+                <option value="size-desc">Mayor tamaño</option>
+                <option value="size-asc">Menor tamaño</option>
+              </select>
+              <label class="media-favorites-filter"><input id="mediaFavoritesOnly" class="form-check-input mt-0" type="checkbox"><span><i class="bi bi-star-fill me-1"></i>Favoritos</span></label>
+              <div class="btn-group btn-group-sm media-view-switch" role="group" aria-label="Tipo de vista">
+                <button id="mediaGridViewBtn" type="button" class="btn btn-outline-primary active" title="Vista de cuadrícula" aria-pressed="true"><i class="bi bi-grid-3x3-gap"></i></button>
+                <button id="mediaListViewBtn" type="button" class="btn btn-outline-primary" title="Vista de lista" aria-pressed="false"><i class="bi bi-list-ul"></i></button>
+              </div>
+            </div>
+          </div>
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <small id="mediaFilterSummary" class="text-secondary" aria-live="polite">Mostrando todos los archivos multimedia</small>
+            <button id="clearMediaFiltersBtn" type="button" class="btn btn-sm btn-light"><i class="bi bi-eraser me-1"></i>Limpiar filtros</button>
+          </div>
+          <div id="imageManagerToolbar" class="media-manager-toolbar mb-3">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <label class="btn btn-primary mb-0" for="uploadImagesInput"><i class="bi bi-cloud-arrow-up me-2"></i>Subir fotografías</label>
+              <input id="uploadImagesInput" type="file" accept="image/*" multiple class="d-none">
+              <button id="viewSelectedMediaBtn" class="btn btn-outline-secondary" disabled><i class="bi bi-play-btn me-2"></i>Ver seleccionados</button>
+              <button id="downloadSelectedMediaBtn" class="btn btn-outline-success" disabled><i class="bi bi-download me-2"></i>Descargar <span id="downloadSelectedMediaCount" class="badge text-bg-success ms-1">0</span></button>
+              <button id="copySelectedMediaBtn" class="btn btn-outline-primary" disabled><i class="bi bi-copy me-2"></i>Copiar</button>
+              <button id="moveSelectedMediaBtn" class="btn btn-outline-primary" disabled><i class="bi bi-folder-symlink me-2"></i>Mover</button>
+              <button id="deleteSelectedImagesBtn" class="btn btn-outline-danger" disabled><i class="bi bi-trash3 me-2"></i>Eliminar seleccionados <span id="selectedImagesCount" class="badge text-bg-danger ms-1">0</span></button>
+            </div>
+            <div class="d-flex align-items-center gap-2 small text-secondary"><input class="form-check-input mt-0" type="checkbox" id="selectAllImages"><label for="selectAllImages">Seleccionar visibles</label></div>
+          </div>
+          <div id="imageDropZone" class="image-drop-zone mb-3"><i class="bi bi-cloud-arrow-up"></i><span>Arrastra fotografías aquí para subirlas a Dropbox</span><small>También puedes usar el botón “Subir fotografías”.</small></div>
+          <div id="imageGrid" class="row g-3 media-grid"></div>
+          <div id="imagesEmpty" class="empty-state d-none"><i class="bi bi-image"></i><p>No se encontraron fotografías en Dropbox ni en sus subcarpetas.</p></div>
+          <div id="videoGrid" class="row g-3 media-grid d-none"></div>
+          <div id="videosEmpty" class="empty-state d-none"><i class="bi bi-camera-video"></i><p>No se encontraron videos en Dropbox ni en sus subcarpetas.</p></div>
+          <div id="mediaNoResults" class="empty-state d-none"><i class="bi bi-search"></i><p>No hay archivos que coincidan con los filtros aplicados.</p></div>
+          <p class="small text-secondary mt-4 mb-0"><i class="bi bi-info-circle me-1"></i>La reproducción depende del formato y los códecs compatibles con tu navegador. MP4 H.264 suele ofrecer la mejor compatibilidad.</p>
+        </section>
+
+        <section id="section-settings" class="app-section d-none">
+          <div class="welcome-row mb-4"><div><span class="eyebrow">PREFERENCIAS</span><h1 class="page-title">Configuración</h1><p class="text-secondary mb-0">Información de esta instalación.</p></div></div>
+          <div class="panel-card settings-card">
+            <h2 class="h5">Conexión con Dropbox</h2>
+            <p class="text-secondary">La aplicación está conectada mediante OAuth 2.0 con PKCE.</p>
+            <div class="settings-line"><span>Estado</span><strong class="text-success"><i class="bi bi-check-circle-fill me-1"></i>Conectado</strong></div>
+            <div class="settings-line"><span>Cuenta</span><strong id="settingsAccount">—</strong></div>
+            <div class="settings-line"><span>Versión</span><strong>Fase 7.0.0</strong></div>
+            <div class="alert alert-info mt-3 mb-0 small"><i class="bi bi-shield-lock me-2"></i>El token de sesión se mantiene en el almacenamiento de sesión del navegador. Cerrar sesión elimina las credenciales locales.</div>
+          </div>
+          <div class="panel-card settings-card mt-3">
+            <h2 class="h5">Ajustes de apariencia</h2>
+            <div class="d-flex align-items-center justify-content-between"><span>Modo oscuro</span><button id="settingsThemeBtn" class="btn btn-outline-primary btn-sm">Cambiar tema</button></div>
+          </div>
+        </section>
+      </div>
+      <footer class="app-footer"><span>Galeria Manager Edno</span><span>Fase 8 · Conectado a Dropbox</span></footer>
+    </main>
+  </div>
+
+  <div class="modal fade" id="imageModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl"><div class="modal-content image-modal-content"><div class="modal-header border-0 flex-wrap gap-2"><div class="viewer-heading"><h5 class="modal-title" id="imageModalTitle">Vista previa</h5><small id="imageViewerCounter" class="text-secondary">1 / 1</small><label class="viewer-select-current"><input id="imageViewerSelectCurrent" class="form-check-input mt-0" type="checkbox"><span>Seleccionar fotografía</span></label></div><div class="d-flex align-items-center gap-2 ms-auto viewer-controls"><button type="button" id="imagePrevBtn" class="btn btn-sm btn-outline-secondary" title="Imagen anterior" aria-label="Imagen anterior"><i class="bi bi-chevron-left"></i></button><button type="button" id="imageNextBtn" class="btn btn-sm btn-outline-secondary" title="Imagen siguiente" aria-label="Imagen siguiente"><i class="bi bi-chevron-right"></i></button><button type="button" id="imageZoomOut" class="btn btn-sm btn-outline-secondary" title="Alejar"><i class="bi bi-zoom-out"></i></button><button type="button" id="imageZoomReset" class="btn btn-sm btn-outline-secondary" title="Ajustar"><i class="bi bi-arrows-angle-contract"></i></button><button type="button" id="imageZoomIn" class="btn btn-sm btn-outline-secondary" title="Acercar"><i class="bi bi-zoom-in"></i></button><button type="button" id="editPreviewBtn" class="btn btn-sm btn-primary"><i class="bi bi-crop me-1"></i>Recortar</button></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div><div class="modal-body text-center image-viewer-body" id="imageViewerSwipeArea"><button type="button" id="imagePrevOverlay" class="viewer-side-nav viewer-prev" aria-label="Imagen anterior"><i class="bi bi-chevron-left"></i></button><img id="imageModalPreview" class="img-fluid image-preview" alt="Vista previa de imagen"><button type="button" id="imageNextOverlay" class="viewer-side-nav viewer-next" aria-label="Imagen siguiente"><i class="bi bi-chevron-right"></i></button></div><div class="image-viewer-hint">Usa las flechas del teclado o desliza para cambiar de fotografía</div></div></div>
+  </div>
+
+  <div class="modal fade" id="cropImageModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl"><div class="modal-content image-modal-content"><div class="modal-header"><h5 class="modal-title"><i class="bi bi-crop me-2"></i>Recortar fotografía</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div><div class="modal-body"><div class="crop-stage"><img id="cropImageTarget" alt="Imagen para recortar"></div><div class="d-flex flex-wrap justify-content-center gap-2 mt-3"><button id="cropZoomOut" class="btn btn-outline-secondary btn-sm"><i class="bi bi-zoom-out"></i></button><button id="cropZoomIn" class="btn btn-outline-secondary btn-sm"><i class="bi bi-zoom-in"></i></button><button id="cropRotateLeft" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-counterclockwise"></i> Girar</button><button id="cropRotateRight" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-clockwise"></i> Girar</button><button id="cropReset" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-repeat"></i> Restablecer</button></div><p class="small text-secondary text-center mt-3 mb-0">Arrastra sobre la imagen para seleccionar el área que deseas conservar.</p></div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button type="button" id="saveCroppedImageBtn" class="btn btn-primary"><i class="bi bi-check2 me-2"></i>Guardar recorte</button></div></div></div>
+  </div>
+
+  <div class="modal fade" id="videoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl"><div class="modal-content image-modal-content"><div class="modal-header border-0"><h5 class="modal-title" id="videoModalTitle">Reproductor de video</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div><div class="modal-body"><video id="videoPlayer" class="video-player" controls playsinline preload="metadata"></video><div id="videoPlaybackNote" class="small text-secondary mt-2">Si el video no se reproduce, puede que su códec no sea compatible con el navegador.</div></div></div></div>
+  </div>
+  <div class="modal fade" id="selectedMediaViewerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+      <div class="modal-content image-modal-content selected-group-modal">
+        <div class="modal-header border-0 flex-wrap gap-2">
+          <div class="min-w-0">
+            <h5 class="modal-title text-truncate" id="selectedGroupTitle">Archivos seleccionados</h5>
+            <small id="selectedGroupCounter" class="text-secondary">0 / 0</small>
+          </div>
+          <div class="d-flex align-items-center gap-2 ms-auto">
+            <button id="selectedGroupPrev" class="btn btn-sm btn-outline-secondary" type="button" title="Anterior"><i class="bi bi-chevron-left"></i></button>
+            <button id="selectedGroupNext" class="btn btn-sm btn-outline-secondary" type="button" title="Siguiente"><i class="bi bi-chevron-right"></i></button>
+            <span class="selected-group-zoom-tools d-flex align-items-center gap-1 ms-2">
+              <button id="selectedGroupZoomOut" class="btn btn-sm btn-outline-secondary" type="button" title="Alejar"><i class="bi bi-zoom-out"></i></button>
+              <span id="selectedGroupZoomLabel" class="small text-secondary px-1">100%</span>
+              <button id="selectedGroupZoomIn" class="btn btn-sm btn-outline-secondary" type="button" title="Acercar"><i class="bi bi-zoom-in"></i></button>
+              <button id="selectedGroupZoomReset" class="btn btn-sm btn-outline-secondary" type="button" title="Restablecer zoom"><i class="bi bi-arrows-angle-contract"></i></button>
+            </span>
+            <button class="btn-close ms-2" type="button" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+          </div>
+        </div>
+        <div class="modal-body selected-group-stage">
+          <div id="selectedGroupLoading" class="empty-state"><span class="spinner-border"></span><p class="mt-2">Cargando archivo...</p></div>
+          <img id="selectedGroupImage" class="selected-group-media d-none" alt="Vista previa">
+          <video id="selectedGroupVideo" class="selected-group-media d-none" controls playsinline preload="metadata"></video>
+          <div id="selectedGroupFallback" class="empty-state d-none"><i class="bi bi-file-earmark-x"></i><p>No se pudo mostrar este archivo.</p></div>
+        </div>
+        <div class="modal-footer justify-content-between">
+          <small class="text-secondary">Navega por todas las fotografías y videos que seleccionaste.</small>
+          <button id="selectedGroupClose" class="btn btn-light" type="button" data-bs-dismiss="modal">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+  <script src="https://cdn.datatables.net/2.1.8/js/dataTables.min.js"></script>
+  <script src="https://cdn.datatables.net/2.1.8/js/dataTables.bootstrap5.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/dropbox-api.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
