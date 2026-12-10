@@ -56,18 +56,59 @@ window.DropboxAPI = (() => {
   async function uploadFile(path, fileOrBlob, mode="add") {
     const token = await DropboxAuth.getAccessToken();
     if (!token) throw new Error("Tu sesión de Dropbox no está activa.");
+    const headers = {
+      "Authorization": `Bearer ${token}`,
+      "Content-Type": "application/octet-stream"
+    };
+    const commit = {
+      path, mode, autorename: mode === "add", mute: false, strict_conflict: false
+    };
+
+    // Dropbox admite carga simple hasta 150 MB. Para videos mayores se usa carga por bloques.
+    if (Number(fileOrBlob.size || 0) > 150 * 1024 * 1024) {
+      const chunkSize = 8 * 1024 * 1024;
+      let offset = 0;
+      const firstChunk = fileOrBlob.slice(0, Math.min(chunkSize, fileOrBlob.size));
+      let response = await fetch(`${APP_CONFIG.CONTENT_BASE}/files/upload_session/start`, {
+        method: "POST",
+        headers: {...headers, "Dropbox-API-Arg": JSON.stringify({close:false})},
+        body: firstChunk
+      });
+      let data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error_summary || `No se pudo iniciar la carga (${response.status})`);
+      const sessionId = data.session_id;
+      offset = firstChunk.size;
+
+      while (offset + chunkSize < fileOrBlob.size) {
+        const chunk = fileOrBlob.slice(offset, offset + chunkSize);
+        response = await fetch(`${APP_CONFIG.CONTENT_BASE}/files/upload_session/append_v2`, {
+          method: "POST",
+          headers: {...headers, "Dropbox-API-Arg": JSON.stringify({cursor:{session_id:sessionId,offset},close:false})},
+          body: chunk
+        });
+        if (!response.ok) {
+          const detail = await response.json().catch(() => ({}));
+          throw new Error(detail.error_summary || `Error al cargar un bloque (${response.status})`);
+        }
+        offset += chunk.size;
+      }
+
+      const finalChunk = fileOrBlob.slice(offset);
+      response = await fetch(`${APP_CONFIG.CONTENT_BASE}/files/upload_session/finish`, {
+        method: "POST",
+        headers: {...headers, "Dropbox-API-Arg": JSON.stringify({cursor:{session_id:sessionId,offset},commit})},
+        body: finalChunk
+      });
+      data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error_summary || `No se pudo finalizar la carga (${response.status})`);
+      return data;
+    }
+
     const response = await fetch(`${APP_CONFIG.CONTENT_BASE}/files/upload`, {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${token}`,
-        "Content-Type": "application/octet-stream",
-        "Dropbox-API-Arg": JSON.stringify({
-          path,
-          mode,
-          autorename: mode === "add",
-          mute: false,
-          strict_conflict: false
-        })
+        ...headers,
+        "Dropbox-API-Arg": JSON.stringify(commit)
       },
       body: fileOrBlob
     });

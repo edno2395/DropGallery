@@ -66,8 +66,24 @@ body.dark .media-tabs .nav-link:not(.active){color:var(--muted)}
 .image-tile{position:relative}.image-card-select{position:absolute;z-index:2;top:10px;left:10px;background:#ffffffed;border-radius:7px;padding:4px 7px;box-shadow:0 2px 8px #0002}.image-card-select .form-check-input{margin:0;width:17px;height:17px;cursor:pointer}
 .image-card-actions{display:flex;justify-content:space-between;gap:8px}.image-card-actions .btn{font-size:11px;padding:5px 9px}.image-card-actions .delete-image-btn{margin-left:auto}
 .image-viewer-body{overflow:auto;max-height:78vh}.image-preview{max-width:100%;max-height:72vh;object-fit:contain;transform-origin:center center;transition:transform .12s ease;}
-.crop-stage{height:min(62vh,650px);background:#161922;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:10px}.crop-stage img{display:block;max-width:100%;max-height:100%}.cropper-container{max-width:100%}.cropper-view-box,.cropper-face{border-radius:0}
-@media(max-width:575.98px){.media-manager-toolbar{align-items:flex-start}.media-manager-toolbar>div{width:100%}.media-manager-toolbar .btn{font-size:12px}.crop-stage{height:48vh}}
+/* Editor de recorte: el escenario aprovecha el espacio y Cropper calcula dimensiones con el modal visible. */
+#cropImageModal .modal-dialog{max-width:min(96vw,1500px)}
+#cropImageModal .modal-content{max-height:96vh;overflow:hidden}
+#cropImageModal .modal-body{display:flex;flex-direction:column;min-height:0;padding:16px 20px}
+.crop-stage{height:clamp(420px,68vh,760px);min-height:360px;width:100%;position:relative;background:#171a23;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:12px}
+.crop-stage>img{display:block;max-width:100%;max-height:100%;opacity:0}
+.crop-stage .cropper-container{width:100%!important;height:100%!important;max-width:100%;max-height:100%}
+.crop-stage .cropper-canvas,.crop-stage .cropper-crop-box{max-width:none}
+.crop-stage .cropper-view-box{outline:1px solid rgba(255,255,255,.9);outline-color:rgba(255,255,255,.9)}
+.crop-stage .cropper-line,.crop-stage .cropper-point{background-color:#70a9ff}
+.crop-stage .cropper-point{width:10px;height:10px;opacity:1}
+#cropImageModal .modal-footer{flex-shrink:0}
+@media(max-width:767.98px){
+ #cropImageModal .modal-dialog{margin:.35rem;max-width:calc(100% - .7rem)}
+ #cropImageModal .modal-body{padding:10px}
+ .crop-stage{height:62vh;min-height:320px}
+ #cropImageModal .modal-footer{padding:10px}
+}
 
 /* Fase 4: organización avanzada de la biblioteca multimedia */
 .media-advanced-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:13px}
@@ -172,8 +188,8 @@ body.dark .viewer-side-nav{background:#30364b;color:#fff;border-color:#596079}
 .video-cover>img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;display:block}
 .video-thumb-play{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(transparent 45%,rgba(0,0,0,.35));color:#fff;font-size:52px}
 .video-cover>b{z-index:2}
-.video-cover.video-thumb-loading>i{animation:edno-spin 1.2s linear infinite}
-@keyframes edno-spin{to{transform:rotate(360deg)}}
+.video-cover.video-thumb-loading>i{animation:gm-spin 1.2s linear infinite}
+@keyframes gm-spin{to{transform:rotate(360deg)}}
 @media(max-width:767.98px){.explorer-bulk-toolbar{align-items:flex-start}.explorer-bulk-toolbar>div,.explorer-bulk-toolbar>label{width:100%}.viewer-select-current{font-size:11px}}
 
 
@@ -388,4 +404,50 @@ body.dark .selected-group-stage{background:#080b13}
 @media (max-width: 767.98px) {
   .explorer-table-scroll { max-height: 460px; }
   #filesTable { min-width: 960px !important; }
+}
+
+
+/* Acceso protegido con teclado numérico PIN, sin marco de teléfono */
+.pin-gate{
+  position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;
+  padding:18px;background:radial-gradient(circle at 15% 15%,#e9e6ff 0,transparent 34%),
+  radial-gradient(circle at 85% 80%,#dff1ff 0,transparent 32%),#f4f5fb;
+}
+.pin-gate.d-none{display:none!important}
+.pin-phone{
+  position:relative;width:min(100%,390px);padding:32px 30px 29px;border-radius:24px;
+  background:var(--surface,#fff);border:1px solid var(--border,#e4e6ef);
+  box-shadow:0 20px 70px rgba(38,43,83,.12);color:var(--text,#202638);overflow:hidden;
+}
+.pin-brand-mark{width:58px;height:58px;margin:0 auto 18px;border-radius:17px;display:grid;place-items:center;
+  color:#fff;font-size:25px;background:linear-gradient(135deg,#7668e8,#4e9eea);box-shadow:0 9px 24px #6558d344}
+.pin-eyebrow{font-size:9px;letter-spacing:2px;color:var(--primary);font-weight:800;margin-bottom:7px}
+.pin-length-picker{display:flex;justify-content:center;gap:9px;margin:16px 0 18px}
+.pin-length-picker .btn{border-radius:20px;font-size:12px;padding:6px 16px}
+.pin-length-picker .btn.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.pin-dots{height:22px;display:flex;align-items:center;justify-content:center;gap:13px;margin:16px 0}
+.pin-dots span{width:12px;height:12px;border:1.5px solid #aeb3c3;border-radius:50%;background:transparent;transition:.15s}
+.pin-dots span.filled{background:var(--primary);border-color:var(--primary);transform:scale(1.12)}
+.pin-error{min-height:20px;text-align:center;color:#dc3545;font-size:11px;margin-bottom:7px}
+.pin-keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 14px;max-width:280px;margin:0 auto}
+.pin-keypad button{height:52px;border:1px solid var(--border,#e4e6ef);border-radius:14px;background:var(--surface-2,#f7f8fc);
+  color:var(--text,#202638);font-size:21px;font-weight:700;transition:background .15s,transform .15s}
+.pin-keypad button:active{transform:scale(.95);background:#e9e6ff}
+.pin-keypad button.pin-key-muted{font-size:15px;color:var(--muted)}
+#pinSubmitBtn{border-radius:12px;font-weight:700;padding:11px}
+#pinSubmitBtn:disabled{opacity:.45}
+.pin-security-note{text-align:center;color:var(--muted);font-size:10px;margin-top:17px}
+body.dark .pin-gate{background:radial-gradient(circle at 15% 15%,#252448 0,transparent 34%),radial-gradient(circle at 85% 80%,#1c3447 0,transparent 32%),#111522}
+body.dark .pin-keypad button{background:#252d3e;border-color:#3b455a;color:#edf0f7}
+@media(max-width:420px){
+  .pin-phone{padding:27px 22px 24px;border-radius:20px}
+  .pin-keypad{gap:8px 11px}
+  .pin-keypad button{height:49px}
+}
+.selected-group-stage{touch-action:pan-y;overscroll-behavior:contain}
+.selected-group-stage .selected-group-media{touch-action:pan-y}
+@media(max-width:420px){
+  .pin-phone{padding:26px 22px 24px;border-width:6px;border-radius:29px}
+  .pin-keypad{gap:8px 11px}
+  .pin-keypad button{height:49px}
 }

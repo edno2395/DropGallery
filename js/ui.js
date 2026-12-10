@@ -558,14 +558,15 @@ window.AppUI = (() => {
 
     stage.addEventListener("pointerdown", event => {
       if (event.target.closest(".viewer-side-nav")) return;
-      // No interceptar los controles nativos del reproductor de video.
+      // Mantener libres los controles nativos del reproductor de video.
       if (event.target.id === "selectedGroupVideo" &&
           event.offsetY > event.target.clientHeight * 0.82) return;
       if (selectedGroupZoom <= 1.02 && event.pointerType === "mouse") return;
       selectedGroupPointers.set(event.pointerId, {x:event.clientX,y:event.clientY});
-      try { stage.setPointerCapture(event.pointerId); } catch (_) {}
+      // Solo capturar el puntero al hacer paneo con zoom; sin zoom, permitir gesto horizontal.
+      if (selectedGroupZoom > 1.02) { try { stage.setPointerCapture(event.pointerId); } catch (_) {} }
       if (selectedGroupPointers.size === 1) {
-        selectedGroupDrag = {x:event.clientX,y:event.clientY,panX:selectedGroupPanX,panY:selectedGroupPanY};
+        selectedGroupDrag = {x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY,panX:selectedGroupPanX,panY:selectedGroupPanY};
       } else if (selectedGroupPointers.size === 2) {
         const pts = [...selectedGroupPointers.values()];
         selectedGroupPinch = {distance:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),zoom:selectedGroupZoom};
@@ -588,9 +589,19 @@ window.AppUI = (() => {
     });
 
     const finish = event => {
+      const gesture=selectedGroupDrag;
       selectedGroupPointers.delete(event.pointerId);
       if (selectedGroupPointers.size < 2) selectedGroupPinch = null;
-      if (!selectedGroupPointers.size) selectedGroupDrag = null;
+      if (!selectedGroupPointers.size) {
+        if (gesture && selectedGroupZoom <= 1.02) {
+          const dx=event.clientX-gesture.startX;
+          const dy=event.clientY-gesture.startY;
+          if (Math.abs(dx)>58 && Math.abs(dx)>Math.abs(dy)*1.25) {
+            navigateSelectedGroup(dx<0?1:-1);
+          }
+        }
+        selectedGroupDrag = null;
+      }
     };
     stage.addEventListener("pointerup", finish);
     stage.addEventListener("pointercancel", finish);
@@ -805,6 +816,9 @@ window.AppUI = (() => {
     setupSelectedGroupZoom();
     $("#selectedGroupPrev").on("click",()=>navigateSelectedGroup(-1));
     $("#selectedGroupNext").on("click",()=>navigateSelectedGroup(1));
+    $("#selectedGroupVideo").on("ended",()=> {
+      if(selectedGroupEntries.length>1) navigateSelectedGroup(1);
+    });
     $("#selectedMediaViewerModal").on("shown.bs.modal",()=>{});
     $(document).on("keydown",function(e){
       if(!$("#selectedMediaViewerModal").hasClass("show")) return;

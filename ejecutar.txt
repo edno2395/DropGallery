@@ -1,1 +1,19 @@
-py -m http.server 8000
+EJECUTAR GALERIA MANAGER
+
+1. Abre CMD dentro de la carpeta del proyecto.
+2. Ejecuta:
+   py -m http.server 8000 --bind 127.0.0.1
+3. Abre:
+   http://127.0.0.1:8000/
+
+Para usarlo desde el celular:
+- Publica la aplicación en GitHub Pages (HTTPS) o en un hosting HTTPS.
+- Abre la URL HTTPS desde el navegador del celular.
+- Conecta Dropbox y configura tu PIN de 4 o 6 dígitos.
+- En Multimedia, toca "Subir archivos" para elegir fotos y videos de la galería o del almacenamiento del teléfono.
+
+NOTAS:
+- El PIN protege el acceso a la interfaz en ese navegador/dispositivo; no reemplaza la seguridad de Dropbox ni el inicio de sesión OAuth.
+- La primera vez se solicita crear y confirmar el PIN. En siguientes accesos se solicita ingresarlo.
+- La carga admite imágenes y videos; los archivos grandes se envían por bloques a Dropbox.
+- La reproducción depende del formato y los códecs compatibles con el navegador.

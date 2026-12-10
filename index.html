@@ -3,21 +3,52 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Galeria Manager Edno - gestor de archivos e imágenes para Dropbox">
-  <title>Galeria Manager Edno</title>
+  <meta name="description" content="Galeria Manager - gestor de archivos e imágenes para Dropbox">
+  <title>Galeria Manager</title>
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="https://cdn.datatables.net/2.1.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
-  <link href="css/styles.css?v=explorer-fix-1" rel="stylesheet">
+  <link href="css/styles.css?v=pin-random-keypad-4" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
 </head>
 <body>
+
+  <!-- Bloqueo local de acceso con PIN -->
+  <div id="pinGate" class="pin-gate d-none" role="dialog" aria-modal="true" aria-labelledby="pinGateTitle">
+    <div class="pin-phone">
+      <div class="pin-brand-mark"><i class="bi bi-images"></i></div>
+      <div class="text-center">
+        <div class="pin-eyebrow">GALERIA MANAGER</div>
+        <h2 id="pinGateTitle" class="h4 fw-bold mb-2">Protege tu galería</h2>
+        <p id="pinGateMessage" class="text-secondary small mb-3">Crea un PIN para proteger el acceso en este dispositivo.</p>
+      </div>
+      <div id="pinLengthPicker" class="pin-length-picker">
+        <button type="button" class="btn btn-outline-primary active" data-pin-length="4">4 dígitos</button>
+        <button type="button" class="btn btn-outline-primary" data-pin-length="6">6 dígitos</button>
+      </div>
+      <div id="pinDots" class="pin-dots" aria-label="PIN ingresado">
+        <span></span><span></span><span></span><span></span><span class="pin-dot-extra d-none"></span><span class="pin-dot-extra d-none"></span>
+      </div>
+      <div id="pinError" class="pin-error" aria-live="polite"></div>
+      <div class="pin-keypad" id="pinKeypad">
+        <button type="button" data-pin-key="1">1</button><button type="button" data-pin-key="2">2</button><button type="button" data-pin-key="3">3</button>
+        <button type="button" data-pin-key="4">4</button><button type="button" data-pin-key="5">5</button><button type="button" data-pin-key="6">6</button>
+        <button type="button" data-pin-key="7">7</button><button type="button" data-pin-key="8">8</button><button type="button" data-pin-key="9">9</button>
+        <button type="button" class="pin-key-muted" data-pin-key="clear"><i class="bi bi-x-lg"></i></button>
+        <button type="button" data-pin-key="0">0</button>
+        <button type="button" class="pin-key-muted" data-pin-key="back"><i class="bi bi-backspace"></i></button>
+      </div>
+      <button id="pinSubmitBtn" type="button" class="btn btn-primary w-100 mt-3" disabled>Continuar</button>
+      <div class="pin-security-note"><i class="bi bi-shield-lock me-1"></i>PIN local de este navegador y dispositivo</div>
+    </div>
+  </div>
+
   <div id="loginView" class="login-screen">
     <div class="login-card">
       <div class="brand-mark"><i class="bi bi-images"></i></div>
       <div class="text-center">
-        <h1 class="h3 fw-bold mb-2">Galeria Manager <span class="brand-accent">Edno</span></h1>
+        <h1 class="h3 fw-bold mb-2">Galeria Manager</h1>
         <p class="text-secondary mb-4">Administra tus archivos e imágenes de Dropbox desde un solo lugar.</p>
       </div>
       <div class="login-preview mb-4">
@@ -30,14 +61,14 @@
       <div id="loginError" class="alert alert-danger mt-3 d-none" role="alert"></div>
       <p class="small text-secondary text-center mt-4 mb-0">Autenticación OAuth 2.0 con PKCE · No compartas tus tokens.</p>
     </div>
-    <div class="login-footer">Galeria Manager Edno · Fase 1</div>
+    <div class="login-footer">Galeria Manager · Conectado a Dropbox</div>
   </div>
 
   <div id="appView" class="app-shell d-none">
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-brand">
         <div class="brand-mark brand-mark-sm"><i class="bi bi-images"></i></div>
-        <div><div class="fw-bold">Galeria Manager</div><small>EDNO</small></div>
+        <div><div class="fw-bold">Galeria Manager</div><small>GESTOR MULTIMEDIA</small></div>
         <button id="closeSidebarBtn" class="btn btn-sm btn-link d-lg-none ms-auto"><i class="bi bi-x-lg"></i></button>
       </div>
       <div class="sidebar-label">MENÚ PRINCIPAL</div>
@@ -172,8 +203,8 @@
           </div>
           <div id="imageManagerToolbar" class="media-manager-toolbar mb-3">
             <div class="d-flex align-items-center flex-wrap gap-2">
-              <label class="btn btn-primary mb-0" for="uploadImagesInput"><i class="bi bi-cloud-arrow-up me-2"></i>Subir fotografías</label>
-              <input id="uploadImagesInput" type="file" accept="image/*" multiple class="d-none">
+              <label class="btn btn-primary mb-0" for="uploadImagesInput"><i class="bi bi-cloud-arrow-up me-2"></i>Subir archivos</label>
+              <input id="uploadImagesInput" type="file" accept="image/*,video/*" multiple class="visually-hidden" aria-label="Seleccionar fotografías y videos">
               <button id="viewSelectedMediaBtn" class="btn btn-outline-secondary" disabled><i class="bi bi-play-btn me-2"></i>Ver seleccionados</button>
               <button id="downloadSelectedMediaBtn" class="btn btn-outline-success" disabled><i class="bi bi-download me-2"></i>Descargar <span id="downloadSelectedMediaCount" class="badge text-bg-success ms-1">0</span></button>
               <button id="copySelectedMediaBtn" class="btn btn-outline-primary" disabled><i class="bi bi-copy me-2"></i>Copiar</button>
@@ -182,7 +213,7 @@
             </div>
             <div class="d-flex align-items-center gap-2 small text-secondary"><input class="form-check-input mt-0" type="checkbox" id="selectAllImages"><label for="selectAllImages">Seleccionar visibles</label></div>
           </div>
-          <div id="imageDropZone" class="image-drop-zone mb-3"><i class="bi bi-cloud-arrow-up"></i><span>Arrastra fotografías aquí para subirlas a Dropbox</span><small>También puedes usar el botón “Subir fotografías”.</small></div>
+          <div id="imageDropZone" class="image-drop-zone mb-3"><i class="bi bi-cloud-arrow-up"></i><span>Arrastra fotografías y videos aquí para subirlos a Dropbox</span><small>En celulares, toca “Subir archivos” para elegir contenido de tu galería o archivos.</small></div>
           <div id="imageGrid" class="row g-3 media-grid"></div>
           <div id="imagesEmpty" class="empty-state d-none"><i class="bi bi-image"></i><p>No se encontraron fotografías en Dropbox ni en sus subcarpetas.</p></div>
           <div id="videoGrid" class="row g-3 media-grid d-none"></div>
@@ -207,7 +238,7 @@
           </div>
         </section>
       </div>
-      <footer class="app-footer"><span>Galeria Manager Edno</span><span>Fase 8 · Conectado a Dropbox</span></footer>
+      <footer class="app-footer"><span>Galeria Manager</span><span>Conectado a Dropbox</span></footer>
     </main>
   </div>
 
@@ -249,7 +280,7 @@
           <div id="selectedGroupFallback" class="empty-state d-none"><i class="bi bi-file-earmark-x"></i><p>No se pudo mostrar este archivo.</p></div>
         </div>
         <div class="modal-footer justify-content-between">
-          <small class="text-secondary">Navega por todas las fotografías y videos que seleccionaste.</small>
+          <small class="text-secondary">Usa las flechas o desliza hacia los lados para cambiar de fotografía o video.</small>
           <button id="selectedGroupClose" class="btn btn-light" type="button" data-bs-dismiss="modal">Cerrar</button>
         </div>
       </div>
@@ -266,7 +297,7 @@
   <script src="js/utils.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/dropbox-api.js"></script>
-  <script src="js/ui.js?v=explorer-fix-1"></script>
-  <script src="js/app.js"></script>
+  <script src="js/ui.js?v=pin-random-keypad-4"></script>
+  <script src="js/app.js?v=pin-random-keypad-4"></script>
 </body>
 </html>

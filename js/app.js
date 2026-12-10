@@ -351,25 +351,44 @@ window.GaleriaApp = (() => {
   }
 
   async function uploadImages(files) {
-    const images = [...files].filter(file => file.type.startsWith("image/"));
-    if(!images.length) { Swal.fire({icon:"info",title:"No hay imágenes válidas",text:"Selecciona archivos de imagen (JPG, PNG, WEBP, GIF, etc.)."}); return; }
-    const tooLarge = images.filter(file => file.size > 150 * 1024 * 1024);
-    if(tooLarge.length) { Swal.fire({icon:"warning",title:"Archivo demasiado grande",text:"La carga directa admite imágenes de hasta 150 MB por archivo. Divide o reduce los archivos más grandes."}); return; }
-    const result = await Swal.fire({icon:"question",title:`Subir ${images.length} fotografía(s)?`,text:"Se guardarán en la carpeta raíz de Dropbox. Si ya existe un nombre igual, Dropbox creará otro nombre para no sobrescribir el original.",showCancelButton:true,confirmButtonText:"Subir fotografías",cancelButtonText:"Cancelar",confirmButtonColor:"#6558d3"});
+    const media = [...files].filter(file =>
+      file.type.startsWith("image/") || file.type.startsWith("video/") ||
+      /\.(jpe?g|png|gif|webp|bmp|heic|tiff?|mp4|m4v|mov|webm|ogv|ogg|avi|mkv|mpeg|mpg|3gp|wmv)$/i.test(file.name || "")
+    );
+    if(!media.length) {
+      Swal.fire({icon:"info",title:"No hay archivos multimedia válidos",text:"Selecciona fotografías o videos desde tu dispositivo."});
+      return;
+    }
+    // Los archivos de hasta 150 MB usan carga directa; los mayores se envían por bloques.
+    const imagesCount=media.filter(f=>f.type.startsWith("image/")).length;
+    const videosCount=media.length-imagesCount;
+    const result = await Swal.fire({
+      icon:"question",title:`Subir ${media.length} archivo(s)?`,
+      text:`${imagesCount} fotografía(s) y ${videosCount} video(s). Los archivos grandes se cargarán por bloques. Se guardarán en la carpeta raíz de Dropbox.`,
+      showCancelButton:true,confirmButtonText:"Subir archivos",cancelButtonText:"Cancelar",confirmButtonColor:"#6558d3"
+    });
     if(!result.isConfirmed) return;
-    Swal.fire({title:"Subiendo fotografías",html:`<div class="small text-secondary mb-2"><span id="uploadProgressText">0 de ${images.length}</span></div><div class="progress"><div id="uploadProgressBar" class="progress-bar" style="width:0%"></div></div><div id="uploadCurrentName" class="small text-secondary mt-2 text-truncate"></div>`,allowOutsideClick:false,allowEscapeKey:false,didOpen:()=>Swal.showLoading()});
+    Swal.fire({
+      title:"Subiendo archivos",
+      html:`<div class="small text-secondary mb-2"><span id="uploadProgressText">0 de ${media.length}</span></div><div class="progress"><div id="uploadProgressBar" class="progress-bar" style="width:0%"></div></div><div id="uploadCurrentName" class="small text-secondary mt-2 text-truncate"></div>`,
+      allowOutsideClick:false,allowEscapeKey:false,didOpen:()=>Swal.showLoading()
+    });
     let uploaded=0, failed=[];
-    for(const file of images) {
+    for(const file of media) {
       $("#uploadCurrentName").text(file.name);
-      try { await DropboxAPI.uploadFile(`/${file.name}`,file,"add"); } catch(error) { failed.push(`${file.name}: ${error.message}`); }
+      try { await DropboxAPI.uploadFile(`/${file.name}`,file,"add"); }
+      catch(error) { failed.push(`${file.name}: ${error.message}`); }
       uploaded++;
-      $("#uploadProgressText").text(`${uploaded} de ${images.length}`);
-      $("#uploadProgressBar").css("width",`${uploaded/images.length*100}%`);
+      $("#uploadProgressText").text(`${uploaded} de ${media.length}`);
+      $("#uploadProgressBar").css("width",`${uploaded/media.length*100}%`);
     }
     Swal.close();
     await refreshMedia();
-    if(failed.length) Swal.fire({icon:"warning",title:"Carga terminada con incidencias",html:`Se subieron ${uploaded-failed.length} de ${images.length} fotografías. ${failed.length} no pudieron cargarse.`});
-    else Swal.fire({icon:"success",title:"Carga completada",text:`Se subieron ${uploaded} fotografías a Dropbox.`,timer:1900,showConfirmButton:false});
+    if(failed.length) {
+      Swal.fire({icon:"warning",title:"Carga terminada con incidencias",html:`Se subieron ${uploaded-failed.length} de ${media.length} archivos. ${failed.length} no pudieron cargarse.<br><small>${failed.map(AppUtils.escapeHtml).join("<br>")}</small>`});
+    } else {
+      Swal.fire({icon:"success",title:"Carga completada",text:`Se subieron ${imagesCount} fotografía(s) y ${videosCount} video(s) a Dropbox.`,timer:2200,showConfirmButton:false});
+    }
   }
   async function openCropper(path,name) {
     try {
@@ -377,12 +396,41 @@ window.GaleriaApp = (() => {
       const previewUrl = await DropboxAPI.downloadPreview(path);
       cropSourceUrl = previewUrl;
       const image = document.getElementById("cropImageTarget");
-      image.onload = () => {
-        if(cropperInstance) cropperInstance.destroy();
-        if(typeof Cropper === "undefined") { Swal.fire({icon:"error",title:"Editor no disponible",text:"No se pudo cargar Cropper.js. Comprueba tu conexión a Internet y vuelve a intentarlo."}); return; }
-        cropperInstance = new Cropper(image,{viewMode:1,autoCropArea:.9, responsive:true,background:false,zoomable:true,rotatable:true,scalable:true});
-        bootstrap.Modal.getOrCreateInstance(document.getElementById("cropImageModal")).show();
+      const modalElement = document.getElementById("cropImageModal");
+      const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+      let initialized = false;
+      const initializeCropper = () => {
+        if(initialized) return;
+        initialized = true;
+        if(cropperInstance) { cropperInstance.destroy(); cropperInstance=null; }
+        if(typeof Cropper === "undefined") {
+          Swal.fire({icon:"error",title:"Editor no disponible",text:"No se pudo cargar Cropper.js. Comprueba tu conexión a Internet y vuelve a intentarlo."});
+          return;
+        }
+        // Cropper debe calcular sus dimensiones cuando el modal ya es visible.
+        requestAnimationFrame(() => {
+          cropperInstance = new Cropper(image,{
+            viewMode:1,
+            dragMode:"crop",
+            autoCropArea:.96,
+            responsive:true,
+            background:false,
+            guides:true,
+            center:true,
+            highlight:true,
+            movable:true,
+            zoomable:true,
+            zoomOnWheel:true,
+            rotatable:true,
+            scalable:false,
+            toggleDragModeOnDblclick:false,
+            minContainerWidth:280,
+            minContainerHeight:320
+          });
+        });
       };
+      modalElement.addEventListener("shown.bs.modal", initializeCropper, {once:true});
+      image.onload = () => modal.show();
       image.onerror = () => Swal.fire({icon:"error",title:"No se pudo abrir la imagen",text:"Dropbox no pudo descargar la fotografía original."});
       image.src = previewUrl;
     } catch(error) { Swal.fire({icon:"error",title:"No se pudo preparar el recorte",text:error.message}); }
@@ -426,6 +474,134 @@ window.GaleriaApp = (() => {
     if(image) image.removeAttribute("src");
     if(cropSourceUrl) { URL.revokeObjectURL(cropSourceUrl); cropSourceUrl=null; }
     cropSourceEntry=null;
+  }
+
+
+  // PIN local: protege la interfaz en este navegador. No sustituye OAuth ni los permisos de Dropbox.
+  async function hashLocalPin(pin, salt) {
+    const keyMaterial = await crypto.subtle.importKey(
+      "raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]
+    );
+    const bits = await crypto.subtle.deriveBits({
+      name:"PBKDF2", salt:new TextEncoder().encode(salt), iterations:150000, hash:"SHA-256"
+    }, keyMaterial, 256);
+    return [...new Uint8Array(bits)].map(value=>value.toString(16).padStart(2,"0")).join("");
+  }
+  function randomPinSalt() {
+    const bytes=crypto.getRandomValues(new Uint8Array(16));
+    return [...bytes].map(value=>value.toString(16).padStart(2,"0")).join("");
+  }
+  function requestLocalPin() {
+    return new Promise(resolve=>{
+      const gate=document.getElementById("pinGate");
+      const dots=[...document.querySelectorAll("#pinDots span")];
+      const lengthPicker=$("#pinLengthPicker");
+      const message=$("#pinGateMessage");
+      const title=$("#pinGateTitle");
+      const error=$("#pinError");
+      const submit=$("#pinSubmitBtn");
+      let length=Number(localStorage.getItem("edno_pin_length"))||4;
+      let value="",firstPin="";
+      let stage=localStorage.getItem("edno_pin_hash")?"unlock":"create";
+      let completed=false;
+      const savedHash=localStorage.getItem("edno_pin_hash");
+      const savedSalt=localStorage.getItem("edno_pin_salt");
+
+      // Mezcla las teclas numéricas al abrir el bloqueo. Las teclas
+      // borrar y retroceso permanecen en sus posiciones habituales.
+      function shufflePinKeys(){
+        const keypad=document.getElementById("pinKeypad");
+        if(!keypad) return;
+        const numericKeys=[...keypad.querySelectorAll('[data-pin-key]')]
+          .filter(button=>/^\d$/.test(button.getAttribute("data-pin-key")));
+        const values=numericKeys.map(button=>button.getAttribute("data-pin-key"));
+        for(let i=values.length-1;i>0;i--){
+          const random=new Uint32Array(1);
+          crypto.getRandomValues(random);
+          const j=random[0]%(i+1);
+          [values[i],values[j]]=[values[j],values[i]];
+        }
+        numericKeys.forEach((button,index)=>{
+          const digit=values[index];
+          button.setAttribute("data-pin-key",digit);
+          button.textContent=digit;
+          button.setAttribute("aria-label",`Número ${digit}`);
+        });
+      }
+
+      function paint(){
+        dots.forEach((dot,index)=>{
+          dot.classList.toggle("filled",index<value.length);
+          dot.classList.toggle("pin-dot-extra",index>=4);
+          dot.classList.toggle("d-none",index>=length);
+        });
+        submit.prop("disabled",value.length!==length);
+      }
+      function setStage(next){
+        stage=next;value="";error.text("");
+        if(stage==="unlock"){
+          title.text("Ingresa tu PIN");
+          message.text("Desbloquea tu galería para continuar.");
+          lengthPicker.addClass("d-none");submit.text("Desbloquear");
+        }else if(stage==="create"){
+          title.text("Crea tu PIN");
+          message.text("Elige una clave numérica para proteger esta galería.");
+          lengthPicker.removeClass("d-none");submit.text("Continuar");
+        }else{
+          title.text("Confirma tu PIN");
+          message.text("Vuelve a ingresar los mismos números para confirmar tu clave.");
+          lengthPicker.addClass("d-none");submit.text("Guardar PIN");
+        }
+        paint();
+      }
+      function cleanup(){
+        $("#pinKeypad").off("click.pin");
+        $("[data-pin-length]").off("click.pin");
+        submit.off("click.pin");
+        gate.classList.add("d-none");
+      }
+      function finish(){if(completed)return;completed=true;cleanup();resolve(true);}
+      gate.classList.remove("d-none");
+      shufflePinKeys();
+      $("[data-pin-length]").off("click.pin").on("click.pin",function(){
+        if(stage!=="create"||value.length)return;
+        length=Number($(this).attr("data-pin-length"));
+        $("[data-pin-length]").removeClass("active");$(this).addClass("active");paint();
+      });
+      $("#pinKeypad").off("click.pin").on("click.pin","[data-pin-key]",function(){
+        const key=$(this).attr("data-pin-key");error.text("");
+        if(key==="clear")value="";
+        else if(key==="back")value=value.slice(0,-1);
+        else if(/^\d$/.test(key)&&value.length<length)value+=key;
+        paint();
+      });
+      submit.off("click.pin").on("click.pin",async()=>{
+        if(value.length!==length)return;
+        submit.prop("disabled",true);
+        try{
+          if(stage==="unlock"){
+            const actual=await hashLocalPin(value,savedSalt||"");
+            if(actual===savedHash){finish();return;}
+            value="";error.text("PIN incorrecto. Inténtalo nuevamente.");paint();return;
+          }
+          if(stage==="create"){firstPin=value;setStage("confirm");return;}
+          if(value!==firstPin){
+            firstPin="";setStage("create");error.text("Las claves no coinciden. Vuelve a crear tu PIN.");return;
+          }
+          const salt=randomPinSalt(),hash=await hashLocalPin(value,salt);
+          localStorage.setItem("edno_pin_salt",salt);
+          localStorage.setItem("edno_pin_hash",hash);
+          localStorage.setItem("edno_pin_length",String(length));
+          finish();
+        }catch(err){
+          error.text("No se pudo activar el PIN. Abre la aplicación mediante HTTPS o localhost.");
+          submit.prop("disabled",false);
+        }
+      });
+      if(stage==="unlock") length=Number(localStorage.getItem("edno_pin_length"))||4;
+      else $(`[data-pin-length="${length}"]`).addClass("active");
+      setStage(stage);
+    });
   }
 
   async function start() {
@@ -502,9 +678,10 @@ window.GaleriaApp = (() => {
       const returned=await DropboxAuth.handleRedirect();
       const session=DropboxAuth.getSession();
       if(!session){AppUI.showLogin();return;}
-      AppUI.showApp();
       const account=await DropboxAPI.getAccount();
       AppUI.setUser(account);
+      await requestLocalPin();
+      AppUI.showApp();
       await loadData();
       if(returned) Swal.fire({toast:true,position:"top-end",icon:"success",title:"Dropbox conectado correctamente",showConfirmButton:false,timer:2800});
     } catch(error) {
