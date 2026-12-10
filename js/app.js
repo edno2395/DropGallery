@@ -502,6 +502,8 @@ window.GaleriaApp = (() => {
       const submit=$("#pinSubmitBtn");
       let length=Number(localStorage.getItem("edno_pin_length"))||4;
       let value="",firstPin="";
+      const nativeInput=document.getElementById("pinNativeInput");
+      const useNativeKeyboard=window.matchMedia("(max-width: 767px), (pointer: coarse)").matches;
       let stage=localStorage.getItem("edno_pin_hash")?"unlock":"create";
       let completed=false;
       const savedHash=localStorage.getItem("edno_pin_hash");
@@ -536,6 +538,8 @@ window.GaleriaApp = (() => {
           dot.classList.toggle("d-none",index>=length);
         });
         submit.prop("disabled",value.length!==length);
+        if(nativeInput && nativeInput.value!==value) nativeInput.value=value;
+        if(nativeInput) nativeInput.maxLength=length;
       }
       function setStage(next){
         stage=next;value="";error.text("");
@@ -556,13 +560,30 @@ window.GaleriaApp = (() => {
       }
       function cleanup(){
         $("#pinKeypad").off("click.pin");
+        if(nativeInput){nativeInput.removeEventListener("input",onNativeInput);nativeInput.blur();}
+        $("#pinDots").off("click.pin");
         $("[data-pin-length]").off("click.pin");
         submit.off("click.pin");
         gate.classList.add("d-none");
       }
+      function onNativeInput(){
+        value=String(nativeInput.value||"").replace(/\\D/g,"").slice(0,length);
+        nativeInput.value=value;
+        error.text("");
+        paint();
+      }
       function finish(){if(completed)return;completed=true;cleanup();resolve(true);}
       gate.classList.remove("d-none");
-      shufflePinKeys();
+      const keypad=document.getElementById("pinKeypad");
+      gate.classList.toggle("pin-native-mode",useNativeKeyboard);
+      if(useNativeKeyboard){
+        if(keypad) keypad.setAttribute("aria-hidden","true");
+        nativeInput?.addEventListener("input",onNativeInput);
+        $("#pinDots").off("click.pin").on("click.pin",()=>nativeInput?.focus({preventScroll:true}));
+      }else{
+        if(keypad) keypad.removeAttribute("aria-hidden");
+        shufflePinKeys();
+      }
       $("[data-pin-length]").off("click.pin").on("click.pin",function(){
         if(stage!=="create"||value.length)return;
         length=Number($(this).attr("data-pin-length"));
